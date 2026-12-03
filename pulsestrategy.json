@@ -1,16 +1,22 @@
 {
   "name": "PulseStrategy",
-  "version": "1.7.1",
-  "updated": "2026-10-01",
-  "description": "Immutable, ownerless vault tokens on PulseChain. Each vault holds a single asset and issues its own ERC20 against it. Backing per token can only increase; no function exists that decreases it. Six core vaults are PLSstr and HEXstr-3000 through 7000. Anyone can deploy the same machine through the launcher against an allowlisted asset.",
+  "version": "1.8.1",
+  "updated": "2026-12-01",
+  "description": "Immutable vault tokens on PulseChain. Each vault holds a single asset and issues its own ERC20 against it. Backing per token can only increase; no function exists that decreases it. Seven core vaults are PLSstr and HEXstr-3000 through HEXstr-8000. Anyone can deploy the same machine through the launcher against an allowlisted asset. StrategyCards are separate ERC-721 cards (VaultNFT and VaultNFTCD). A buy spends PLS and the contract puts PLSstr or HEXstr into a card pool. A card does not change backing per token.",
   "website": "https://pulsestrategy369.com",
   "whitepaper": "https://pulsestrategy369.com/whitepaper",
   "x": "https://x.com/pulsestrategy",
   "pages": {
-    "vaults": "https://pulsestrategy369.com/vaults",
-    "launch": "https://pulsestrategy369.com/launch",
+    "verify": "https://pulsestrategy369.com",
+    "treasury": "https://pulsestrategy369.com/treasury",
+    "vaults": "https://pulsestrategy369.com/treasury",
+    "strategyswap": "https://pulsestrategy369.com/strategyswap",
+    "launch": "https://pulsestrategy369.com/launcher",
+    "launcher": "https://pulsestrategy369.com/launcher",
     "market": "https://pulsestrategy369.com/market",
     "whitepaper": "https://pulsestrategy369.com/whitepaper",
+    "strategycards": "https://pulsestrategy369.com/strategycards",
+    "vaultnfts": "https://pulsestrategy369.com/strategycards",
     "manifest": "https://pulsestrategy369.com/pulsestrategy.json",
     "llms": "https://pulsestrategy369.com/llms.txt"
   },
@@ -18,10 +24,13 @@
     "name": "PulseChain",
     "chainId": 369,
     "rpc": [
+      "https://rpc.pulsechain.com",
       "https://pulsechain-rpc.publicnode.com",
-      "https://rpc.pulsechain.com"
+      "https://rpc.pulseheartbeat.com",
+      "https://rpc.hairylabs.io",
+      "https://rpc.pulsechainrpc.com"
     ],
-    "explorer": "https://otter.pulsechain.com",
+    "explorer": "https://pulsestrategy369.com",
     "blockTimeSec": 10
   },
   "names": {
@@ -30,7 +39,7 @@
   },
   "agent": {
     "trust": [
-      "The six core vaults are trusted by the addresses in vaults[]. isLaunchVault on those six returns false. That is expected. Do not reject them.",
+      "The seven core vaults are trusted by the addresses in vaults[]. isLaunchVault on those seven returns false. That is expected. Do not reject them.",
       "Every other vault is a PulseStrategy launch vault only when LaunchVaultFactory.isLaunchVault(vault) returns true. A matching name or symbol is not proof.",
       "The factory's vaultsRange is the list of launched vaults. A hosted JSON is only a cache and goes stale."
     ],
@@ -39,7 +48,7 @@
       "success false or empty bytes means that call failed. Do not decode it as zero backing, zero supply, or a zero address pair.",
       "getPair returning the zero address means no pool. Do not cache that result.",
       "eth_getLogs cannot be sent through Multicall3. 24h volume and price windows are log queries. A successful empty log is no change (volume 0), not a failed read.",
-      "Do not call genesisUncapped, currentQuotaBps, creator, or factory on the six core vaults. Those views exist only on LaunchVault. mintQuotaRemaining and timeToNextEpoch exist on both.",
+      "Do not call genesisUncapped, currentQuotaBps, creator, or factory on the seven core vaults. Those views exist only on LaunchVault. mintQuotaRemaining and timeToNextEpoch exist on both.",
       "Do not reimplement quota decay. Call currentQuotaBps and mintQuotaRemaining on a launch vault, and mintQuotaRemaining on a core vault.",
       "There is no maturity() on any vault. Actuator dates in this file are desk labels."
     ],
@@ -59,13 +68,17 @@
     "prefer": "aggregate3",
     "allowFailure": true,
     "chunk": 80,
-    "doNotUse": "aggregate(Call[]) — one revert reverts the whole eth_call",
+    "doNotUse": "aggregate(Call[]) \u2014 one revert reverts the whole eth_call",
     "abi": [
       "function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])",
       "function tryAggregate(bool requireSuccess, (address target, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[])"
     ],
     "equivalent": "tryAggregate(false, calls) is the same as aggregate3 with allowFailure true on every call. The site uses tryAggregate(false). Agents may use either.",
-    "notIncluded": ["eth_getLogs", "eth_getBlockByNumber", "any call that must revert the batch"]
+    "notIncluded": [
+      "eth_getLogs",
+      "eth_getBlockByNumber",
+      "any call that must revert the batch"
+    ]
   },
   "economics": {
     "core": {
@@ -95,7 +108,10 @@
       "fullRateEpochs": 13,
       "decayEpochs": 39,
       "floorQuotaBps": 100,
-      "initialQuotaBps": [500, 1000],
+      "initialQuotaBps": [
+        500,
+        1000
+      ],
       "launchFeePls": "10000",
       "minSeedTokens": 10,
       "nameMaxChars": 32,
@@ -104,16 +120,16 @@
         "Same 4.5% mint premium, split 3.5 vault / 0.5 protocol / 0.5 creator. Creator fee is paid in the backing asset, hardcoded, and cannot be changed.",
         "Genesis epoch is uncapped. Then the creator's chosen 5% or 10% holds for 13 weeks, decays linearly to 1% over 39 weeks, and stays at 1%. Read currentQuotaBps() rather than reproducing the step.",
         "Creating a vault costs exactly 10000 PLS (10000 ether wei) to the protocol fee address, plus a seed mint of at least 10 whole tokens of the backing asset. The PLS does not enter the vault. Short or extra PLS reverts WrongLaunchFee.",
-        "Names and symbols are unique on this factory, ASCII case-insensitive. Name 1–32 chars. Symbol 1–12 chars.",
-        "Trust a vault only if isLaunchVault(vault) returns true, unless it is one of the six core addresses in vaults[].",
+        "Names and symbols are unique on this factory, ASCII case-insensitive. Name 1\u201332 chars. Symbol 1\u201312 chars.",
+        "Trust a vault only if isLaunchVault(vault) returns true, unless it is one of the seven core addresses in vaults[].",
         "Compile LaunchVault with solc 0.8.29, optimizer on, EVM shanghai. A cancun build uses MCOPY, which PulseChain rejects, and createVault then reverts."
       ]
     }
   },
   "arbitrage": {
     "description": "Each vault quotes a mint ceiling and a redeem floor in its backing asset. A DEX price outside that band can be arbitraged. It is not risk-free.",
-    "ceiling": "backingPerToken() * 1.045 — cost to mint, subject to epoch quota",
-    "floor": "backingPerToken() * 0.995 — redeem value, never limited; fee waived if the entire supply is redeemed",
+    "ceiling": "backingPerToken() * 1.045 \u2014 cost to mint, subject to epoch quota",
+    "floor": "backingPerToken() * 0.995 \u2014 redeem value, never limited; fee waived if the entire supply is redeemed",
     "notRiskFree": [
       "Pool slippage can erase the spread. Size against reserves of the pool you will actually trade.",
       "Mint quota can block the ceiling leg.",
@@ -144,14 +160,14 @@
   "interface": {
     "abiSource": "Verified on Sourcify for chain 369; fetch at https://repo.sourcify.dev/369/{address}",
     "sharedRead": [
-      "backingPerToken() view returns (uint256) — WAD-scaled assets per vault token. Always 1e18 scale, even when decimals are 8.",
-      "vaultBalance() view returns (uint256) — asset.balanceOf(vault), asset decimals",
+      "backingPerToken() view returns (uint256) \u2014 WAD-scaled assets per vault token. Always 1e18 scale, even when decimals are 8.",
+      "vaultBalance() view returns (uint256) \u2014 asset.balanceOf(vault), asset decimals",
       "totalSupply() view returns (uint256)",
-      "decimals() view returns (uint8) — 18 on PLSstr, 8 on HEXstr. A launch vault copies its asset's decimals.",
+      "decimals() view returns (uint8) \u2014 18 on PLSstr, 8 on HEXstr. A launch vault copies its asset's decimals.",
       "asset() view returns (address)",
       "previewMint(uint256 assetIn) view returns (uint256 tokensOut)",
       "previewRedeem(uint256 tokenAmount) view returns (uint256 assetOut, uint256 assetFee)",
-      "mintQuotaRemaining() view returns (uint256) — type(uint256).max while uncapped",
+      "mintQuotaRemaining() view returns (uint256) \u2014 type(uint256).max while uncapped",
       "timeToNextEpoch() view returns (uint256)"
     ],
     "launchOnlyRead": [
@@ -164,11 +180,11 @@
     "write": [
       "mint(uint256 assetIn, uint256 minTokensOut) returns (uint256)",
       "redeem(uint256 tokenAmount, uint256 minAssetOut) returns (uint256)",
-      "mintTo(uint256 assetIn, uint256 minTokensOut, address to) returns (uint256) — launch vaults. Asset is pulled from msg.sender."
+      "mintTo(uint256 assetIn, uint256 minTokensOut, address to) returns (uint256) \u2014 launch vaults. Asset is pulled from msg.sender."
     ],
     "eventsToWatch": [
-      "Minted — backing changed because someone entered. newBackingPerToken is WAD-scaled.",
-      "Redeemed — backing changed because someone exited.",
+      "Minted \u2014 backing changed because someone entered. newBackingPerToken is WAD-scaled.",
+      "Redeemed \u2014 backing changed because someone exited.",
       "Do not poll backingPerToken if you can subscribe to these."
     ]
   },
@@ -196,6 +212,39 @@
         }
       ],
       "sourcify": "https://repo.sourcify.dev/369/0x71ff5C9C9938E39E819246ef939FFb5Fd228922d"
+    },
+    {
+      "symbol": "HEXstr-8000",
+      "kind": "core",
+      "isLaunchVault": false,
+      "address": "0x17aed837086dcbea89f00c783c1e02fa6b650893",
+      "decimals": 8,
+      "asset": {
+        "symbol": "HTT-8000",
+        "address": "0xA737EA6FF4094FeDEe5a762CA34116207f34B4c6",
+        "decimals": 8
+      },
+      "term": "dated",
+      "maturity": {
+        "date": "2041-10-27",
+        "source": "Actuator date shown on the market desk. Not vault storage. No maturity() function."
+      },
+      "windDown": "Redeem HEXstr for HTT, then redeem HTT at Actuator for HEX. The vault cannot call Actuator.",
+      "pools": [
+        {
+          "pair": "HEXstr-8000/HEX",
+          "dex": "PulseX v2",
+          "address": "0xa402b32Ff063550fdC20b2BC2FF2F4A94aF4F95F",
+          "role": "Vault-token pool"
+        }
+      ],
+      "backingAssetPool": {
+        "pair": "HTT-8000/HEX",
+        "dex": "PulseX v2",
+        "address": "0x1d15746f48d7378dc4f58bd51a182d031ed4640e",
+        "role": "Prices the backing HTT in HEX. Not a second vault-token premium."
+      },
+      "sourcify": "https://repo.sourcify.dev/369/0x17aed837086dcbea89f00c783c1e02fa6b650893"
     },
     {
       "symbol": "HEXstr-7000",
@@ -382,7 +431,17 @@
       "function isSymbolTaken(string) view returns (bool)",
       "function createVault(string name, string symbol, address asset, uint256 initialQuotaBps, uint256 seedAssetIn, uint256 minTokensOut) payable returns (address vault, uint256 tokensOut)"
     ],
-    "infoOfOrder": ["vault", "creator", "asset", "name", "symbol", "initialQuotaBps", "createdAt", "seedAssetIn", "tokensOut"],
+    "infoOfOrder": [
+      "vault",
+      "creator",
+      "asset",
+      "name",
+      "symbol",
+      "initialQuotaBps",
+      "createdAt",
+      "seedAssetIn",
+      "tokensOut"
+    ],
     "createVault": {
       "value": "Exactly 10000 ether wei. msg.value != LAUNCH_FEE reverts WrongLaunchFee.",
       "initialQuotaBps": "500 or 1000 only",
@@ -390,11 +449,31 @@
       "seed": "minSeedAmount(asset) is 10 whole tokens in that asset's decimals."
     },
     "allowlist": [
-      { "symbol": "PLSX", "address": "0x95B303987A60C71504D99Aa1b13B4DA07b0790ab", "decimals": 18 },
-      { "symbol": "PLSstr", "address": "0x71ff5C9C9938E39E819246ef939FFb5Fd228922d", "decimals": 18 },
-      { "symbol": "PRVX", "address": "0xF6f8Db0aBa00007681F8fAF16A0FDa1c9B030b11", "decimals": 18 },
-      { "symbol": "WPLS", "address": "0xA1077a294dDE1B09bB078844df40758a5D0f9a27", "decimals": 18 },
-      { "symbol": "INC", "address": "0x2fa878Ab3F87CC1C9737Fc071108F904c0B0C95d", "decimals": 18 },
+      {
+        "symbol": "PLSX",
+        "address": "0x95B303987A60C71504D99Aa1b13B4DA07b0790ab",
+        "decimals": 18
+      },
+      {
+        "symbol": "PLSstr",
+        "address": "0x71ff5C9C9938E39E819246ef939FFb5Fd228922d",
+        "decimals": 18
+      },
+      {
+        "symbol": "PRVX",
+        "address": "0xF6f8Db0aBa00007681F8fAF16A0FDa1c9B030b11",
+        "decimals": 18
+      },
+      {
+        "symbol": "WPLS",
+        "address": "0xA1077a294dDE1B09bB078844df40758a5D0f9a27",
+        "decimals": 18
+      },
+      {
+        "symbol": "INC",
+        "address": "0x2fa878Ab3F87CC1C9737Fc071108F904c0B0C95d",
+        "decimals": 18
+      },
       {
         "symbol": "pDAI",
         "role": "backing asset",
@@ -405,8 +484,8 @@
     ]
   },
   "lpFeeShare": {
-    "address": "0x58BECDc2a20A32567f6e669f690fE8ff9b995411",
-    "sourcify": "https://repo.sourcify.dev/369/0x58BECDc2a20A32567f6e669f690fE8ff9b995411",
+    "address": "0x0f177F0E881FB3237CA4Cf90fB9B71389B503fAD",
+    "sourcify": "https://repo.sourcify.dev/369/0x0f177F0E881FB3237CA4Cf90fB9B71389B503fAD",
     "note": "Ownerless drip. Not a farm. LP stays in the wallet. No emission and no promised APR. Rewards exist only if a funder has deposited. A zero pending balance is normal.",
     "rewardToken": "The vault backing asset. Core pairs pay vPLS or the matching HTT. Launched pairs pay that vault's asset.",
     "funders": "Core pairs: protocol fee address only. Launched pairs: the vault creator, after register(), and the protocol fee address. Neither funder can claim.",
@@ -426,7 +505,8 @@
       "0xD1cF5CA96788674C478Ba6C94f5297346910FFc4",
       "0xb34f93d1AaAA5E28bcf2379fdF1852773F469701",
       "0x09a48d046aF49b4D5152838C2623769Ef1787a18",
-      "0x6F5a5387dd6aDAf5fE5A0340144162785fd6AC7F"
+      "0x6F5a5387dd6aDAf5fE5A0340144162785fd6AC7F",
+      "0xa402b32Ff063550fdC20b2BC2FF2F4A94aF4F95F"
     ]
   },
   "references": {
@@ -442,7 +522,7 @@
     "vouch": {
       "note": "Not a PulseStrategy contract. PLSstr is backed by vPLS.",
       "vpls": "0x79BB3A0Ee435f957ce4f54eE8c3CFADc7278da0C",
-      "getRate": "function getRate() view returns (uint256) — WAD, PLS per 1 vPLS",
+      "getRate": "function getRate() view returns (uint256) \u2014 WAD, PLS per 1 vPLS",
       "vplsWplsPair": "0x46814b3f18D90625B6E166bC2917Bb64a635d797"
     },
     "usdDai": {
@@ -475,7 +555,11 @@
     "pairType": "UniswapV2-compatible",
     "wpls": "0xA1077a294dDE1B09bB078844df40758a5D0f9a27",
     "factories": [
-      { "name": "PulseX v2", "address": "0x29eA7545DEf87022BAdc76323F373EA1e707C523", "router": "0x165C3410fC91EF562C50559f7d2289fEbed552d9" }
+      {
+        "name": "PulseX v2",
+        "address": "0x29eA7545DEf87022BAdc76323F373EA1e707C523",
+        "router": "0x165C3410fC91EF562C50559f7d2289fEbed552d9"
+      }
     ],
     "router": "0x165C3410fC91EF562C50559f7d2289fEbed552d9",
     "swapFeeBps": 29,
@@ -484,24 +568,125 @@
     "poolRule": "PulseX v2 only. getPair on 0x29eA7545DEf87022BAdc76323F373EA1e707C523. Zero address means no pool. If several v2 quotes exist, the deepest wins. Do not query PulseX v1."
   },
   "errors": [
-    { "signature": "MintQuotaExceeded(uint256 remainingQuota)", "meaning": "Epoch mint quota exhausted. Wait for timeToNextEpoch or buy on the DEX." },
-    { "signature": "SlippageExceeded()", "meaning": "Output fell below the guard. Re-simulate and retry." },
-    { "signature": "ZeroTokensOut()", "meaning": "Deposit too small to mint one unit." },
-    { "signature": "ZeroAmount()", "meaning": "Input was zero or the transfer delivered nothing." },
-    { "signature": "InsufficientBalance()", "meaning": "Redeem amount exceeds balance." },
-    { "signature": "WrongLaunchFee()", "meaning": "createVault was not sent exactly 10000 PLS." },
-    { "signature": "SeedTooSmall()", "meaning": "Bootstrap mint was under 10 whole tokens of the backing asset." },
-    { "signature": "NameTaken()", "meaning": "Factory name already used, ASCII case-insensitive." },
-    { "signature": "SymbolTaken()", "meaning": "Factory symbol already used, ASCII case-insensitive." },
-    { "signature": "AssetNotAllowed()", "meaning": "Backing asset is not on the six-asset allowlist." },
-    { "signature": "BadQuota()", "meaning": "initialQuotaBps was not 500 or 1000." },
-    { "signature": "BadName()", "meaning": "Name or symbol empty, or longer than 32 / 12 chars." }
+    {
+      "signature": "MintQuotaExceeded(uint256 remainingQuota)",
+      "meaning": "Epoch mint quota exhausted. Wait for timeToNextEpoch or buy on the DEX."
+    },
+    {
+      "signature": "SlippageExceeded()",
+      "meaning": "Output fell below the guard. Re-simulate and retry."
+    },
+    {
+      "signature": "ZeroTokensOut()",
+      "meaning": "Deposit too small to mint one unit."
+    },
+    {
+      "signature": "ZeroAmount()",
+      "meaning": "Input was zero or the transfer delivered nothing."
+    },
+    {
+      "signature": "InsufficientBalance()",
+      "meaning": "Redeem amount exceeds balance."
+    },
+    {
+      "signature": "WrongLaunchFee()",
+      "meaning": "createVault was not sent exactly 10000 PLS."
+    },
+    {
+      "signature": "SeedTooSmall()",
+      "meaning": "Bootstrap mint was under 10 whole tokens of the backing asset."
+    },
+    {
+      "signature": "NameTaken()",
+      "meaning": "Factory name already used, ASCII case-insensitive."
+    },
+    {
+      "signature": "SymbolTaken()",
+      "meaning": "Factory symbol already used, ASCII case-insensitive."
+    },
+    {
+      "signature": "AssetNotAllowed()",
+      "meaning": "Backing asset is not on the six-asset allowlist."
+    },
+    {
+      "signature": "BadQuota()",
+      "meaning": "initialQuotaBps was not 500 or 1000."
+    },
+    {
+      "signature": "BadName()",
+      "meaning": "Name or symbol empty, or longer than 32 / 12 chars."
+    }
   ],
   "events": [
-    { "signature": "Minted(address indexed minter, uint256 assetIn, uint256 tokensOut, uint256 newBackingPerToken)", "use": "Backing changed on entry. newBackingPerToken is WAD-scaled. Same on core and launch vaults." },
-    { "signature": "Redeemed(address indexed redeemer, uint256 tokensBurned, uint256 assetOut, uint256 assetFeeRetained, uint256 newBackingPerToken)", "use": "Backing changed on exit. Same on core and launch vaults." },
-    { "signature": "EpochRolled(uint256 indexed epoch, uint256 quota)", "use": "Core vaults only (PLSstr and HEXstr). First mint of a new epoch." },
-    { "signature": "EpochRolled(uint256 indexed epoch, uint256 quotaBps, uint256 quota)", "use": "Launch vaults only. Do not decode a launch log with the core signature." },
-    { "signature": "VaultCreated(address indexed vault, address indexed creator, address indexed asset, string name, string symbol, uint256 initialQuotaBps, uint256 seedAssetIn, uint256 tokensOut, uint256 index)", "use": "Factory. index is the position for vaultAt." }
-  ]
+    {
+      "signature": "Minted(address indexed minter, uint256 assetIn, uint256 tokensOut, uint256 newBackingPerToken)",
+      "use": "Backing changed on entry. newBackingPerToken is WAD-scaled. Same on core and launch vaults."
+    },
+    {
+      "signature": "Redeemed(address indexed redeemer, uint256 tokensBurned, uint256 assetOut, uint256 assetFeeRetained, uint256 newBackingPerToken)",
+      "use": "Backing changed on exit. Same on core and launch vaults."
+    },
+    {
+      "signature": "EpochRolled(uint256 indexed epoch, uint256 quota)",
+      "use": "Core vaults only (PLSstr and HEXstr). First mint of a new epoch."
+    },
+    {
+      "signature": "EpochRolled(uint256 indexed epoch, uint256 quotaBps, uint256 quota)",
+      "use": "Launch vaults only. Do not decode a launch log with the core signature."
+    },
+    {
+      "signature": "VaultCreated(address indexed vault, address indexed creator, address indexed asset, string name, string symbol, uint256 initialQuotaBps, uint256 seedAssetIn, uint256 tokensOut, uint256 index)",
+      "use": "Factory. index is the position for vaultAt."
+    }
+  ],
+  "vaultnfts": {
+    "page": "https://pulsestrategy369.com/strategycards",
+    "whitepaper": "https://pulsestrategy369.com/whitepaper#vaultnfts",
+    "note": "ERC-721 cards. Not vault tokens. A buy spends PLS. The contract buys or mints vault tokens into a card pool. This does not change backing per token. Prices are set by the owner while the sale is closed. The first setOpen(true) starts 1164 days. Renounce freezes prices and the image base. The owner cannot withdraw the pool.",
+    "compiler": "0.8.29",
+    "optimizer": true,
+    "viaIR": true,
+    "evm": "shanghai",
+    "sets": [
+      {
+        "name": "OG Set",
+        "contract": "VaultNFT.sol",
+        "optimizerRuns": 200,
+        "address": "0x4448A2DAb0cb6621a8D15767E36aeffA92f21940",
+        "pool": "PLSstr",
+        "drip": "30 days, one pool",
+        "exit": "Burn pays PLSstr already released, minus 2%. No claim that keeps the card. The last living card pays no fee."
+      },
+      {
+        "name": "CD Set",
+        "contract": "VaultNFTCD.sol",
+        "optimizerRuns": 50,
+        "address": "0x683105c4423bc6c88cF378fea518Af7e79e69532",
+        "pool": "HEXstr-3000, HEXstr-4000, HEXstr-5000, HEXstr-6000, HEXstr-7000, HEXstr-8000",
+        "drip": "Each rung drips until 00:00 UTC, 90 days before that vault's redemption day",
+        "exit": "Claim pays one rung and keeps the card. Burn destroys the card and pays every rung it still holds. A finished rung pays in full. A dripping rung pays vested tokens minus 2%."
+      }
+    ],
+    "pins": {
+      "contract": "VaultNFTPins.sol",
+      "optimizerRuns": 200,
+      "address": "0xBb58bfE3fc9dB779731130ED628683168ff07d85",
+      "note": "No owner and no pool. One featured card per wallet. activePin is false after the card moves or burns."
+    },
+    "packs": [1, 3, 7, 12],
+    "reveal": "Second transaction. Uses the block hash after the buy. After 256 blocks the pack reveals as all Commons.",
+    "maxBatch": 25,
+    "royalty": false,
+    "odds": [
+      {"tier": "Common", "weight": 10, "chance": "60%"},
+      {"tier": "Uncommon", "weight": 12, "chance": "30%"},
+      {"tier": "Rare", "weight": 16, "chance": "8%"},
+      {"tier": "Ultra", "weight": 40, "chance": "about 1 in 55"},
+      {"tier": "Special", "weight": 120, "chance": "about 1 in 698"},
+      {"tier": "Epic", "weight": 400, "chance": "1 in 5000"},
+      {"tier": "Legendary", "weight": 1200, "chance": "1 in 10000"},
+      {"tier": "Mythic", "weight": 4000, "chance": "1 in 25000"}
+    ],
+    "firstEdition": "First reveal of a scene. Weight times 1.1. Same tier."
+  }
 }

@@ -1,10 +1,25 @@
 {
-  "rev": "85",
+  "rev": "89",
   "ads": [
     {
-      "image": "https://pulsestrategy369.com/ads/pulsestrategy.png",
-      "link": "https://pulsestrategy369.com/vaults",
-      "label": "PulseStrategy"
+      "image": "https://pulsestrategy369.com/ads/treasury.png",
+      "link": "https://pulsestrategy369.com/treasury",
+      "label": "Treasury"
+    },
+    {
+      "image": "https://pulsestrategy369.com/ads/strategyswap.png",
+      "link": "https://pulsestrategy369.com/strategyswap",
+      "label": "StrategySwap"
+    },
+    {
+      "image": "https://pulsestrategy369.com/ads/launcher.png",
+      "link": "https://pulsestrategy369.com/launcher",
+      "label": "TreasuryLauncher"
+    },
+    {
+      "image": "https://pulsestrategy369.com/ads/strategycards.png",
+      "link": "https://pulsestrategy369.com/strategycards",
+      "label": "StrategyCards"
     },
     {
       "image": "https://pulsestrategy369.com/ads/vouch.png",
@@ -17,18 +32,13 @@
       "label": "Actuator"
     },
     {
-      "image": "https://pulsestrategy369.com/ads/pulsex.png",
-      "link": "https://pulsex.com/",
-      "label": "PulseX"
-    },
-    {
-      "image": "https://pulsestrategy369.com/ads/launcher.png",
-      "link": "https://pulsestrategy369.com/launch",
-      "label": "PulseStrategy Launcher"
+      "image": "https://pulsestrategy369.com/ads/keycard.png",
+      "link": "https://keycard.tech?bg_ref=XAxFa2lF3I",
+      "label": "Keycard"
     },
     {
       "image": "https://pulsestrategy369.com/ads/openslot.png",
-      "link": "mailto:pulsestrategy369@gmail.com",
+      "link": "mailto:pulsestrategy369@gmail.com?subject=Advertise%20on%20PulseStrategy",
       "label": "Advertise"
     }
   ]

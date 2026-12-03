@@ -1,8 +1,8 @@
 # PulseStrategy
 
-> Immutable, ownerless vault tokens on PulseChain (chain 369). Six core vaults (PLSstr, HEXstr-3000 through 7000) plus a permissionless launcher for the same machine. Each vault holds one asset and issues its own ERC20. Backing per token can only increase. No owner, no admin, no pause, no upgrade.
+> Immutable vault tokens on PulseChain (chain 369). Seven core vaults (PLSstr and HEXstr-3000 through HEXstr-8000) plus a permissionless launcher for the same machine. Each vault holds one asset and issues its own ERC20. Backing per token can only increase. No owner, no admin, no pause, no upgrade. StrategyCards are a separate card set and do not change that floor.
 
-Machine-readable manifest (addresses, ABIs, revert reasons, the two EpochRolled signatures):
+Machine-readable manifest (addresses, ABIs, revert reasons, the two EpochRolled signatures, and the deployed VaultNFT addresses):
 
 - [pulsestrategy.json](https://pulsestrategy369.com/pulsestrategy.json): start here
 
@@ -16,7 +16,7 @@ Bundle view calls through Multicall3 at `0xcA11bde05977b3631167028862bE2a173976C
 
 ## Trust
 
-- The six core vaults are identified by address in the manifest. `isLaunchVault` on them returns false. That is expected.
+- The seven core vaults are identified by address in the manifest. `isLaunchVault` on them returns false. That is expected.
 - Any other contract is a PulseStrategy vault only if `LaunchVaultFactory.isLaunchVault` returns true. Do not trust a name or a symbol.
 - Factory: `0x1F3Ef0bf7fE0c6bEBD0ba1503734F87014dBa5e5`. Enumerate with `vaultsRange`. The chain is the list.
 
@@ -31,15 +31,18 @@ Bundle view calls through Multicall3 at `0xcA11bde05977b3631167028862bE2a173976C
 
 ## Docs
 
-- [Vaults](https://pulsestrategy369.com/vaults): mint and redeem
-- [Launcher](https://pulsestrategy369.com/launch): permissionless vaults against six allowlisted assets
+- [PulseStrategy Verify](https://pulsestrategy369.com): PulseChain block explorer and contract scanner
+- [Treasury](https://pulsestrategy369.com/treasury): ownerless treasury protocol. The floor only rises.
+- [StrategySwap](https://pulsestrategy369.com/strategyswap): every swap needs a strategy. Multi-DEX routing with 0% fees.
+- [TreasuryLauncher](https://pulsestrategy369.com/launcher): ownerless treasuries backed by cores
 - [Market desk](https://pulsestrategy369.com/market): backing vs DEX
+- [StrategyCards](https://pulsestrategy369.com/strategycards): collectable PulseChain trading cards backed by staked PLS and HEX
 - [Whitepaper](https://pulsestrategy369.com/whitepaper): mechanics, economics, risks
 
 ## Notes for agents
 
 - `previewMint` and `previewRedeem` are views. Simulate, then pass the slippage guard as the second argument of `mint` or `redeem`.
-- Do not call `genesisUncapped`, `currentQuotaBps`, `creator`, or `factory` on the six core vaults. Those exist only on launched vaults. `mintQuotaRemaining()` exists on every vault. `type(uint256).max` means uncapped.
+- Do not call `genesisUncapped`, `currentQuotaBps`, `creator`, or `factory` on the seven core vaults. Those exist only on launched vaults. `mintQuotaRemaining()` exists on every vault. `type(uint256).max` means uncapped.
 - Core event: `EpochRolled(uint256 indexed epoch, uint256 quota)`. Launch event: `EpochRolled(uint256 indexed epoch, uint256 quotaBps, uint256 quota)`.
 - Creating a vault sends exactly 10000 PLS and a seed of at least 10 whole backing tokens. The PLS does not enter the vault.
 - .pls names resolve through the PulseChain Name Service registry at `0xbd5133993FCDED5945c5539D9f032261F0d13170`. That registry is not a PulseStrategy contract.
@@ -47,3 +50,19 @@ Bundle view calls through Multicall3 at `0xcA11bde05977b3631167028862bE2a173976C
 - Watch `Minted` and `Redeemed` instead of polling backing.
 - These contracts have not received a paid third-party audit. They are immutable, so a bug would be permanent.
 - The floor is denominated in the vault's backing asset, not USD.
+
+## StrategyCards
+
+StrategyCards are ERC-721 cards (contracts `VaultNFT` and `VaultNFTCD`). They are not vault tokens. A buy does not change backing per token, and a card cannot lower the floor.
+
+- Page: [StrategyCards](https://pulsestrategy369.com/strategycards). OG and CD are a switch on that page.
+- Whitepaper: [VaultNFTs](https://pulsestrategy369.com/whitepaper#vaultnfts).
+- Deployed on PulseChain. No constructor arguments. Solidity 0.8.29, optimizer on, via IR, EVM shanghai. OG and the pin registry were compiled at 200 runs. CD was compiled at 50 runs.
+- OG Set, `VaultNFT.sol`: `0x4448A2DAb0cb6621a8D15767E36aeffA92f21940`. A buy spends PLS. The contract stakes through Vouch and mints PLSstr, or buys PLSstr on PulseX, whichever returns more. One pool. It drips to card weight over 30 days. Burning is the only payout. A burn pays PLSstr already released, minus 2%, which drips back to the cards that stay. The last living card pays no fee.
+- CD Set, `VaultNFTCD.sol`: `0x683105c4423bc6c88cF378fea518Af7e79e69532`. A buy spends PLS, split across the HEXstr rungs still open: HEXstr-3000, 4000, 5000, 6000, 7000, and 8000. Each rung is its own pool and drips until that rung's claim day, 00:00 UTC, 90 days before that vault's redemption day. A claim pays that rung and keeps the card. A burn destroys the card and pays every rung it still holds. A finished rung pays in full. A dripping rung pays what has vested, minus 2%.
+- Pin registry, `VaultNFTPins.sol`: `0xBb58bfE3fc9dB779731130ED628683168ff07d85`. No owner and no pool. One featured card per wallet. `activePin` is false after that card is sold or burned. Any page can read it.
+- A pack is 1, 3, 7, or 12 cards. The buy is a commit. Reveal is a second transaction and uses the next block hash. After 256 blocks, about 43 minutes, that pack reveals as all Commons.
+- One card, revealed in time: Common 60% weight 10, Uncommon 30% weight 12, Rare 8% weight 16, Ultra about 1 in 55 weight 40, Special about 1 in 698 weight 120, Epic 1 in 5,000 weight 400, Legendary 1 in 10,000 weight 1200, Mythic 1 in 25,000 weight 4000. A 1st Edition is the first reveal of a scene and multiplies that card's weight by 1.1.
+- The first `setOpen(true)` starts a 1164-day sale. Prices can be set only while the sale is closed. Until the owner renounces, the owner can still set prices while closed, set the image base, and open or stop the sale. Renounce freezes prices and the image base. The owner cannot withdraw the pool.
+- There is no royalty on a secondary sale. Up to 25 cards can be burned, or claimed on CD, in one transaction.
+- Do not send PLS to an address from a screenshot. Read the addresses above, or the table in the whitepaper, and check them on PulseVerify.
